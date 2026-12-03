@@ -46,12 +46,14 @@ A group draws its own row, linking to its page, with the threads it claims one
 step in on a guide line. Each of those keeps its child threads one step further
 in, so an Envoy, its lanes and their child threads read as three levels. A
 group can fold its threads away. Groups can be dragged into an order kept on
-this device; new groups start at the top.
+this device; new groups start at the top. Grouped threads keep a stable order
+by creation time (`createdAt` ascending) instead of reshuffling on activity.
 
-Claimed threads leave Pinned and Projects and keep their child threads, sorted by
-the latest activity across each group (the threads' own timestamps, or a
-provider's `activityAt` when that is later: bb's timestamps lag a running turn),
-with project and workspace context below the title. Search matches badge labels too. A dragged link order goes to
+Standalone claimed threads leave Pinned and Projects and keep their child
+threads, sorted by latest activity across each thread and its descendants (the
+threads' own timestamps, or a provider's `activityAt` when that is later: bb's
+timestamps lag a running turn), with project and workspace context below the
+title. Search matches badge labels too. A dragged link order goes to
 the provider's `sidebar-section.v1.reorder` (`{ sectionId, ids }` → `{ ids }`).
 A provider that fails or returns a malformed section loses only that section.
 When a provider's data changes it calls this plugin's `refreshSections` RPC

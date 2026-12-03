@@ -506,3 +506,125 @@ test("A group row heads the threads it claims: an Envoy over its lanes, each lan
     slot.lifecycle.unmount();
   }
 });
+
+test("Grouped lanes keep creation order when later lanes have newer activity", async () => {
+  const makeThread = (id, title, createdAt, updatedAt, extra = {}) => ({
+    id,
+    title,
+    createdAt,
+    updatedAt,
+    latestAttentionAt: updatedAt,
+    projectId: "project-1",
+    titleFallback: null,
+    parentThreadId: null,
+    sectionId: null,
+    status: "idle",
+    isUnread: false,
+    isPinned: false,
+    pinnedAt: null,
+    archivedAt: null,
+    isArchived: false,
+    isHidden: false,
+    indicator: "none",
+    activity: {},
+    href: `/projects/project-1/threads/${id}`,
+    environment: {
+      id: `env-${id}`,
+      name: null,
+      branchName: `bb/${id}`,
+      isWorktree: true,
+      path: `/w/${id}`,
+    },
+    ...extra,
+  });
+  const threads = [
+    makeThread("lane-first", "Wallet lane", 100, 150),
+    makeThread("lane-second", "Backend lane", 200, 900, { status: "active" }),
+    makeThread("lane-second-child", "Validator run", 250, 950, {
+      parentThreadId: "lane-second",
+      status: "active",
+    }),
+    makeThread("lane-third", "Infra lane", 300, 100),
+    makeThread("standalone-older", "Old standalone", 50, 100),
+    makeThread("standalone-newer", "Active standalone", 60, 800),
+  ];
+  const envoyGroup = {
+    id: "envoy-1",
+    label: "Checkout flow",
+    path: "/plugins/sages/sages/chat-1",
+    kind: "Envoy",
+    threadKind: "Lane",
+    threads: [
+      { threadId: "lane-third", activityAt: 9999 },
+      { threadId: "lane-second", activityAt: 5000 },
+      { threadId: "lane-first", activityAt: 100 },
+    ],
+  };
+  const envoysPayload = {
+    sections: [
+      {
+        id: "envoys",
+        title: "Envoys",
+        groups: [envoyGroup],
+        threads: [
+          { threadId: "standalone-older" },
+          { threadId: "standalone-newer" },
+        ],
+      },
+    ],
+  };
+  const rpcStubs = {
+    getAppearance: () => ({}),
+    projectBranches: () => ({}),
+  };
+  const slot = renderSlot(
+    app.threadLists[0],
+    { activeThreadId: null, onNavigate() {}, searchQuery: "" },
+    {
+      sidebarThreads: {
+        status: "ready",
+        threads,
+        projects: [{ id: "project-1", name: "Web" }],
+      },
+      rpc: rpcStubs,
+      sdk: { plugins: sectionProviders({ sages: () => envoysPayload }) },
+      threadActions: () => [],
+    },
+  );
+  const renderedThreadIds = () =>
+    [
+      ...slot
+        .getByRole("region", { name: "Envoys" })
+        .querySelectorAll("[data-sidebar-thread-id]"),
+    ].map((row) => row.dataset.sidebarThreadId);
+  try {
+    await waitFor(() => assert.ok(slot.queryByText("Checkout flow")));
+    assert.deepEqual(renderedThreadIds(), [
+      "lane-first",
+      "lane-second",
+      "lane-third",
+      "standalone-newer",
+      "standalone-older",
+    ]);
+
+    // Updating the last lane's activity must not move it ahead of earlier lanes.
+    threads[3] = {
+      ...threads[3],
+      updatedAt: 5000,
+      latestAttentionAt: 5000,
+      status: "active",
+    };
+    await slot.behavior.emitRealtime("sections-refresh", {});
+    await waitFor(() =>
+      assert.deepEqual(renderedThreadIds(), [
+        "lane-first",
+        "lane-second",
+        "lane-third",
+        "standalone-newer",
+        "standalone-older",
+      ]),
+    );
+  } finally {
+    slot.lifecycle.unmount();
+  }
+});

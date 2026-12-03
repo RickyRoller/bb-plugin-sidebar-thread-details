@@ -1,0 +1,289 @@
+import type { ReactNode } from "react";
+import {
+  DndContext,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { UrlLink } from "@get-bb/plugin-sdk/app";
+import type { Badge, SectionLink } from "../sections";
+
+export function SortableList({
+  children,
+  items,
+  onDragEnd,
+}: {
+  children: ReactNode;
+  items: string[];
+  onDragEnd: (event: DragEndEvent) => void;
+}) {
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 200, tolerance: 6 },
+    }),
+  );
+
+  return (
+    <DndContext
+      collisionDetection={closestCenter}
+      onDragEnd={onDragEnd}
+      sensors={sensors}
+    >
+      <SortableContext items={items} strategy={verticalListSortingStrategy}>
+        {children}
+      </SortableContext>
+    </DndContext>
+  );
+}
+export function SortableListItem({
+  children,
+  disabled,
+  id,
+}: {
+  children: ReactNode;
+  disabled: boolean;
+  id: string;
+}) {
+  const { isDragging, listeners, setNodeRef, transform, transition } =
+    useSortable({ id, disabled });
+
+  return (
+    <div
+      {...listeners}
+      className="relative space-y-px"
+      ref={setNodeRef}
+      style={{
+        opacity: isDragging ? 0.55 : undefined,
+        position: isDragging ? "relative" : undefined,
+        transform: CSS.Translate.toString(transform),
+        transition,
+        zIndex: isDragging ? 20 : undefined,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function BranchIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3 shrink-0"
+      fill="none"
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="4" cy="3" r="1.5" />
+      <circle cx="4" cy="13" r="1.5" />
+      <circle cx="12" cy="5" r="1.5" />
+      <path d="M4 4.5v7M10.5 5H9a5 5 0 0 0-5 5" />
+    </svg>
+  );
+}
+
+export function PinIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5"
+      fill={filled ? "currentColor" : "none"}
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m10.5 2.5 3 3-2 1.25-.5 3.5-1.1 1.1-5.25-5.25 1.1-1.1 3.5-.5 1.25-2Z" />
+      <path d="m6.4 9.6-3.9 3.9M2.5 13.5l1-1" />
+    </svg>
+  );
+}
+
+export function MoreIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-4"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+    >
+      <circle cx="3" cy="8" r="1.25" />
+      <circle cx="8" cy="8" r="1.25" />
+      <circle cx="13" cy="8" r="1.25" />
+    </svg>
+  );
+}
+
+export function NewThreadIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5"
+      fill="none"
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d={
+          "M3 3.5h7.5A1.5 1.5 0 0 1 12 5v4a1.5 1.5 0 0 1-1.5 1.5H7L4 13" +
+          "v-2.5H3A1.5 1.5 0 0 1 1.5 9V5A1.5 1.5 0 0 1 3 3.5Z"
+        }
+      />
+      <path d="M12.5 1.5v4M10.5 3.5h4" />
+    </svg>
+  );
+}
+
+export function NewProjectIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5"
+      fill="none"
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d={
+          "M1.75 4.25A1.5 1.5 0 0 1 3.25 2.75h3l1.5 1.5h5A1.5 1.5 0 0 1 14.25 5.75" +
+          "v5A1.5 1.5 0 0 1 12.75 12.25h-9.5a1.5 1.5 0 0 1-1.5-1.5v-6.5Z"
+        }
+      />
+      <path d="M8 7v3M6.5 8.5h3" />
+    </svg>
+  );
+}
+
+export function ChevronIcon({ collapsed }: { collapsed: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={`size-3 shrink-0 transition-transform ${collapsed ? "-rotate-90" : ""}`}
+      fill="none"
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m4 6 4 4 4-4" />
+    </svg>
+  );
+}
+
+const BADGE_TONES: Record<Badge["tone"], string> = {
+  neutral: "border-border text-muted-foreground",
+  info: "border-sky-500/40 text-sky-600 dark:text-sky-400",
+  success: "border-emerald-500/40 text-emerald-600 dark:text-emerald-400",
+  warning: "border-amber-500/50 text-amber-600 dark:text-amber-400",
+  danger: "border-red-500/50 text-red-600 dark:text-red-400",
+};
+
+/** A section provider's badges; a badge with a link opens it, not the row. */
+export function BadgeList({
+  badges,
+  className,
+}: {
+  badges: readonly Badge[];
+  className: string;
+}) {
+  return (
+    <span
+      className={className}
+      onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      {badges.map((badge, index) => {
+        const badgeStyle =
+          "inline-flex h-4 max-w-full items-center truncate rounded border " +
+          `px-1 text-[10px] leading-none ${BADGE_TONES[badge.tone]}`;
+        return badge.href ? (
+          <UrlLink
+            className={badgeStyle}
+            href={badge.href}
+            key={index}
+            title={badge.title ?? undefined}
+          >
+            {badge.label}
+          </UrlLink>
+        ) : (
+          <span
+            className={badgeStyle}
+            key={index}
+            title={badge.title ?? undefined}
+          >
+            {badge.label}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+const LINK_STATUS_LABELS = {
+  working: "Working",
+  unread: "New reply",
+  error: "Last turn failed",
+} as const;
+
+const LINK_STATUS_COLORS = {
+  working: "animate-pulse bg-amber-500",
+  unread: "bg-emerald-500",
+  error: "bg-destructive",
+} as const;
+
+/** A link's status: one small dot, its color saying which. */
+export function StatusDot({ status }: { status: SectionLink["status"] }) {
+  if (!status) return null;
+  return (
+    <span
+      aria-label={LINK_STATUS_LABELS[status]}
+      title={LINK_STATUS_LABELS[status]}
+      className={`size-1.5 shrink-0 rounded-full ${LINK_STATUS_COLORS[status]}`}
+      role="img"
+    />
+  );
+}
+
+export function MenuButton({
+  children,
+  destructive = false,
+  onClick,
+}: {
+  children: ReactNode;
+  destructive?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`flex w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent ${
+        destructive ? "text-destructive" : ""
+      }`}
+      onClick={onClick}
+      role="menuitem"
+      type="button"
+    >
+      {children}
+    </button>
+  );
+}

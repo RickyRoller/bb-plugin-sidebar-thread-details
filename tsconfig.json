@@ -26,6 +26,7 @@
     "react-jsx-compat.d.ts",
     "components",
     "lib",
-    "hooks"
+    "hooks",
+    "sidebar"
   ]
 }
