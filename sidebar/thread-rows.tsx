@@ -4,6 +4,7 @@ import {
   useBbNavigate,
   experimental_useSidebarThreadSplit,
   type PluginSidebarThread,
+  UrlLink,
   useSdk,
 } from "@get-bb/plugin-sdk/app";
 import { AppearanceContext, SectionThreadContext } from "./state";
@@ -216,7 +217,31 @@ export function ThreadRow({
   const metadataTitle = branchName ? `${projectName} - ${branchName}` : projectName;
 
   const renderContextDetail = () => {
-    if (claimed?.group) return null;
+    if (claimed?.group) {
+      if (!claimed.detailLinks.length) return null;
+      // A link opens its page, not the row, and never starts a drag.
+      return (
+        <span
+          className="flex min-w-0 items-baseline gap-1.5 overflow-hidden"
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {claimed.detailLinks.map((link, index) => (
+            <UrlLink
+              className={
+                "shrink-0 text-[10px] leading-4 tabular-nums text-muted-foreground/55 " +
+                "hover:text-muted-foreground hover:underline"
+              }
+              href={link.href}
+              key={index}
+              title={link.title ?? link.href}
+            >
+              {link.label}
+            </UrlLink>
+          ))}
+        </span>
+      );
+    }
     if (claimed) return <span className="truncate">· {workspaceLabel}</span>;
     if (!branchName) return null;
     return (
@@ -294,7 +319,7 @@ export function ThreadRow({
         {thread.isPinned || claimed ? (
           <span
             className={
-              "mt-0.5 flex min-w-0 items-center gap-1 truncate text-[11px] " +
+              "mt-0.5 flex min-w-0 items-baseline gap-1 truncate text-[11px] " +
               "leading-4 text-muted-foreground/70"
             }
             title={metadataTitle}

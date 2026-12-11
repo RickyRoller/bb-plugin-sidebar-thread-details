@@ -462,7 +462,15 @@ test("A group row heads the threads it claims: an Envoy over its lanes, each lan
                     kind: "Envoy",
                     threadKind: "Lane",
                     badges: [{ label: "[APP-4738]", placement: "title" }],
-                    threads: [{ threadId: "lane-1", badges: [] }],
+                    threads: [
+                      {
+                        threadId: "lane-1",
+                        badges: [],
+                        detailLinks: [
+                          { label: "#46432", href: "https://github.com/acme/web/pull/46432", title: "acme/web#46432" },
+                        ],
+                      },
+                    ],
                   },
                   {
                     id: "envoy-2",
@@ -494,6 +502,11 @@ test("A group row heads the threads it claims: an Envoy over its lanes, each lan
     const laneRow = lane.closest("[data-sidebar-thread-id]");
     assert.ok(!laneRow.textContent.includes("Lane"));
     assert.ok(!laneRow.textContent.includes("BB worktree"));
+    // A lane's PRs sit beside its project as plain links of their own.
+    const pr = slot.getByText("#46432").closest("a");
+    assert.equal(pr.getAttribute("href"), "https://github.com/acme/web/pull/46432");
+    assert.equal(pr.title, "acme/web#46432");
+    assert.ok(laneRow.contains(pr));
     const envoys = slot.getByLabelText("Envoys");
     assert.ok(envoys.contains(lane));
     assert.ok(!envoys.textContent.includes("Unrelated work"));
@@ -627,4 +640,47 @@ test("Grouped lanes keep creation order when later lanes have newer activity", a
   } finally {
     slot.lifecycle.unmount();
   }
+});
+
+test("mergeSections keeps valid detail links, defaults them to [] and drops malformed ones", async () => {
+  const { mergeSections } = await import("./sections.ts");
+  const pr = { label: "#1", href: "https://github.com/acme/web/pull/1", title: "acme/web#1" };
+  const [section] = mergeSections("sages", [
+    {
+      sections: [
+        {
+          id: "envoys",
+          title: "Envoys",
+          threads: [{ threadId: "old" }],
+          groups: [
+            {
+              id: "g",
+              label: "G",
+              path: "/g",
+              threads: [
+                {
+                  threadId: "lane",
+                  detailLinks: [
+                    pr,
+                    { label: "#2", href: "http://github.com/acme/web/pull/2" },
+                    { label: "", href: "https://github.com/acme/web/pull/3" },
+                    { label: "#4", href: "not a url" },
+                    { label: "#5", href: "https://github.com/acme/web/pull/5" },
+                  ],
+                },
+                { threadId: "lane-bad", detailLinks: "nope" },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+  assert.deepEqual(section.threads[0].detailLinks, []);
+  const [lane, laneBad] = section.groups[0].threads;
+  assert.deepEqual(lane.detailLinks, [
+    pr,
+    { label: "#5", href: "https://github.com/acme/web/pull/5" },
+  ]);
+  assert.deepEqual(laneBad.detailLinks, []);
 });

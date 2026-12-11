@@ -12,12 +12,17 @@ import {
   sectionsOutputSchema,
   sortSections,
   type Badge,
+  type DetailLink,
   type Section,
 } from "../sections";
 
 export const AppearanceContext = createContext<Appearance>(defaultAppearance);
 
-export type Claim = { badges: readonly Badge[]; group?: string };
+export type Claim = {
+  badges: readonly Badge[];
+  detailLinks: readonly DetailLink[];
+  group?: string;
+};
 export const SectionThreadContext = createContext(new Map<string, Claim>());
 
 const COLLAPSED_PROJECTS_KEY = "sidebar-thread-details:collapsed-projects";

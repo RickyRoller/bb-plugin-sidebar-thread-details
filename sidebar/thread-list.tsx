@@ -61,6 +61,7 @@ export function SidebarThreadList({
         sectionOf.set(entry.threadId, key);
         badges.set(entry.threadId, {
           badges: entry.badges,
+          detailLinks: entry.detailLinks,
           ...(group ? { group: group.id } : {}),
         });
         if (entry.activityAt) activityAt.set(entry.threadId, entry.activityAt);
@@ -169,9 +170,11 @@ export function SidebarThreadList({
           const project = projectNames.get(thread.projectId) ?? "";
           const title = thread.title ?? thread.titleFallback ?? "";
           const branch = thread.environment?.branchName ?? "";
-          const badges = (
-            claims.badges.get(claimOwners.get(thread.id) ?? "")?.badges ?? []
-          )
+          const claim = claims.badges.get(claimOwners.get(thread.id) ?? "");
+          const badges = [
+            ...(claim?.badges ?? []),
+            ...(claim?.detailLinks ?? []),
+          ]
             .map((badge) => badge.label)
             .join(" ");
           return `${title} ${project} ${branch} ${badges}`

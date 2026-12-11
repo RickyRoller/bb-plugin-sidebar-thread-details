@@ -35,7 +35,9 @@ named `sidebar-section.v1.get`; the sidebar finds every such plugin with
   groups?: { id; label; path; icon?; badges?;
              kind?: string;        // shown on the group row ("Envoy")
              threadKind?: string;  // tag on each grouped thread ("Lane")
-             threads: { threadId; badges?; activityAt? }[] }[];
+             threads: { threadId; badges?; activityAt?;
+                        // plain links beside the lane's project ("#123")
+                        detailLinks?: { label (≤ 40); href: https URL; title? }[] }[] }[];
   reorderable?: boolean;   // links can be dragged
 }[] }
 // Badge: { label (≤ 40); tone?: neutral|info|success|warning|danger;

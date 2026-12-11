@@ -45,9 +45,33 @@ const linkSchema = z.object({
 });
 export type SectionLink = z.infer<typeof linkSchema>;
 
+const detailLinkSchema = z.object({
+  label: z.string().min(1).max(40),
+  href: z.url({ protocol: /^https$/ }),
+  title: z.string().max(500).nullish().catch(null),
+});
+export type DetailLink = z.infer<typeof detailLinkSchema>;
+/**
+ * Plain links drawn beside the project on a grouped thread's row, such as a
+ * lane's PRs ("#123"). Malformed entries are dropped one by one.
+ */
+const detailLinksSchema = z
+  .array(z.unknown())
+  .catch([])
+  .default([])
+  .transform((items) =>
+    items
+      .flatMap((item) => {
+        const parsed = detailLinkSchema.safeParse(item);
+        return parsed.success ? [parsed.data] : [];
+      })
+      .slice(0, 8),
+  );
+
 const sectionThreadSchema = z.object({
   threadId: z.string(),
   badges: badgesSchema,
+  detailLinks: detailLinksSchema,
   activityAt: z.number().nullish().catch(null),
 });
 /**
