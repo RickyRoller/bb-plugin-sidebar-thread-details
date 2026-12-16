@@ -191,6 +191,28 @@ export function ChevronIcon({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+/** Chevrons pinched inward to collapse every group, or splayed to expand. */
+export function CollapseAllIcon({ expand }: { expand: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5"
+      fill="none"
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {expand ? (
+        <path d="m4.5 6 3.5-3.5 3.5 3.5M4.5 10l3.5 3.5 3.5-3.5" />
+      ) : (
+        <path d="m4.5 2.5 3.5 3.5 3.5-3.5M4.5 13.5l3.5-3.5 3.5 3.5" />
+      )}
+    </svg>
+  );
+}
+
 const BADGE_TONES: Record<Badge["tone"], string> = {
   neutral: "border-border text-muted-foreground",
   info: "border-sky-500/40 text-sky-600 dark:text-sky-400",

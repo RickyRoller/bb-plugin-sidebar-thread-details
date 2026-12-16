@@ -18,6 +18,7 @@ import {
 import {
   BadgeList,
   ChevronIcon,
+  CollapseAllIcon,
   SortableList,
   SortableListItem,
   StatusDot,
@@ -186,6 +187,15 @@ function GroupRow({
     </div>
   );
 }
+
+const SECTION_HEADER_CLASS =
+  "group/section-header mx-2 flex min-w-0 items-center rounded-md px-2.5 py-1 text-xs " +
+  "font-medium text-muted-foreground transition-colors hover:bg-accent/50 focus-within:bg-accent/50";
+const SECTION_HEADER_BUTTON_CLASS =
+  "grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 " +
+  "transition-opacity hover:bg-background hover:text-foreground focus:opacity-100 " +
+  "focus-visible:ring-2 focus-visible:ring-ring group-hover/section-header:opacity-100 " +
+  "group-focus-within/section-header:opacity-100";
 
 /**
  * One section another plugin offers: its links (draggable when the provider
@@ -382,11 +392,45 @@ export function PluginSection({
     );
   };
 
+  const collapsibleGroupIds = expandAll
+    ? []
+    : groups
+        .filter((group) => (groupRoots.get(group.id)?.length ?? 0) > 0)
+        .map((group) => group.id);
+  const allCollapsed = collapsibleGroupIds.every((id) =>
+    collapsedGroups.has(id),
+  );
+  const toggleAllGroups = () =>
+    setCollapsedGroups((current) => {
+      const next = new Set(current);
+      for (const id of collapsibleGroupIds) {
+        if (allCollapsed) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  const toggleAllLabel = `${allCollapsed ? "Expand" : "Collapse"} all ${section.title}`;
+
   return (
     <section aria-label={section.title}>
-      <div className="mx-2 px-2.5 py-1 text-xs font-medium text-muted-foreground">
-        {section.title}
-      </div>
+      {collapsibleGroupIds.length ? (
+        <div className={SECTION_HEADER_CLASS}>
+          <span className="min-w-0 flex-1 truncate">{section.title}</span>
+          <button
+            aria-label={toggleAllLabel}
+            className={SECTION_HEADER_BUTTON_CLASS}
+            onClick={toggleAllGroups}
+            title={toggleAllLabel}
+            type="button"
+          >
+            <CollapseAllIcon expand={allCollapsed} />
+          </button>
+        </div>
+      ) : (
+        <div className="mx-2 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+          {section.title}
+        </div>
+      )}
       {links.length ? (
         <SortableList
           items={links.map((link) => link.id)}

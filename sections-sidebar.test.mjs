@@ -642,6 +642,117 @@ test("Grouped lanes keep creation order when later lanes have newer activity", a
   }
 });
 
+test("A grouped section header collapses or expands every group with lanes, and hides when nothing can fold", async () => {
+  const thread = (id, title) => ({
+    id,
+    title,
+    projectId: "project-1",
+    titleFallback: null,
+    parentThreadId: null,
+    sectionId: null,
+    status: "idle",
+    isUnread: false,
+    isPinned: false,
+    pinnedAt: null,
+    archivedAt: null,
+    isArchived: false,
+    isHidden: false,
+    indicator: "none",
+    activity: {},
+    createdAt: 1,
+    updatedAt: 1,
+    href: `/projects/project-1/threads/${id}`,
+    environment: { id: `env-${id}`, name: null, branchName: `bb/${id}`, isWorktree: true, path: `/w/${id}` },
+  });
+  const envoy = (id, label, laneIds) => ({
+    id,
+    label,
+    path: `/plugins/sages/sages/${id}`,
+    kind: "Envoy",
+    threadKind: "Lane",
+    threads: laneIds.map((threadId) => ({ threadId })),
+  });
+  const props = { activeThreadId: null, onNavigate() {}, searchQuery: "" };
+  const slot = renderSlot(app.threadLists[0], props, {
+    sidebarThreads: {
+      status: "ready",
+      threads: [thread("lane-a", "Alpha lane"), thread("lane-b", "Beta lane")],
+      projects: [{ id: "project-1", name: "Web" }],
+    },
+    rpc: { getAppearance: () => ({}), projectBranches: () => ({}) },
+    sdk: {
+      plugins: sectionProviders({
+        sages: () => ({
+          sections: [
+            {
+              id: "envoys",
+              title: "Envoys",
+              order: 10,
+              groups: [
+                envoy("envoy-a", "Alpha envoy", ["lane-a"]),
+                envoy("envoy-b", "Beta envoy", ["lane-b"]),
+                envoy("envoy-c", "Empty envoy", []),
+              ],
+            },
+            {
+              id: "empty-envoys",
+              title: "Idle",
+              order: 20,
+              groups: [envoy("envoy-d", "Idle envoy", [])],
+            },
+            {
+              id: "sages",
+              title: "Sages",
+              order: 30,
+              links: [{ id: "s1", label: "Web sage", path: "/plugins/sages/sages/s1" }],
+            },
+          ],
+        }),
+      }),
+    },
+    threadActions: () => [],
+  });
+  const lanesShown = () => [
+    Boolean(slot.queryByText("Alpha lane")),
+    Boolean(slot.queryByText("Beta lane")),
+  ];
+  try {
+    await waitFor(() => assert.ok(slot.queryByText("Web sage")));
+    await waitFor(() => assert.ok(slot.queryByText("Idle envoy")));
+    // Only the section with lanes to fold gets the header control.
+    assert.equal(slot.queryByLabelText("Collapse all Idle"), null);
+    assert.equal(slot.queryByLabelText("Collapse all Sages"), null);
+    assert.equal(slot.queryByLabelText("Expand all Sages"), null);
+
+    fireEvent.click(slot.getByLabelText("Collapse all Envoys"));
+    assert.deepEqual(lanesShown(), [false, false]);
+    assert.equal(slot.queryByLabelText("Collapse all Envoys"), null);
+    const expand = slot.getByLabelText("Expand all Envoys");
+    assert.equal(expand.title, "Expand all Envoys");
+
+    fireEvent.click(expand);
+    assert.deepEqual(lanesShown(), [true, true]);
+
+    // One group folded by hand still leaves the header on Collapse all.
+    fireEvent.click(slot.getByLabelText("Hide Alpha envoy's lanes"));
+    assert.deepEqual(lanesShown(), [false, true]);
+    fireEvent.click(slot.getByLabelText("Collapse all Envoys"));
+    assert.deepEqual(lanesShown(), [false, false]);
+    assert.ok(slot.getByLabelText("Expand all Envoys"));
+
+    // A search forces every group open, so the control goes away.
+    const { createElement } = await import("react");
+    slot.lifecycle.rerender(
+      createElement(app.threadLists[0].component, { ...props, searchQuery: "lane" }),
+    );
+    await waitFor(() => assert.deepEqual(lanesShown(), [true, true]));
+    assert.equal(slot.queryByLabelText("Expand all Envoys"), null);
+    assert.equal(slot.queryByLabelText("Collapse all Envoys"), null);
+  } finally {
+    slot.lifecycle.unmount();
+  }
+});
+
 test("mergeSections keeps valid detail links, defaults them to [] and drops malformed ones", async () => {
   const { mergeSections } = await import("./sections.ts");
   const pr = { label: "#1", href: "https://github.com/acme/web/pull/1", title: "acme/web#1" };
