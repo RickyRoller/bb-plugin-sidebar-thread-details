@@ -936,6 +936,9 @@ test("A hideable link section hides links, shows visibility controls and header 
       newSageLink.getAttribute("href"),
       "http://localhost/plugins/sages/sages",
     );
+    // The hidden count indicator stays hover-only until the menu is opened.
+    const visibilityButton = slot.getByLabelText("Manage sages visibility");
+    assert.match(visibilityButton.className, /\bmd:opacity-0\b/);
 
     // Hide the remaining visible sage via its row button: section header stays visible.
     fireEvent.click(slot.getByLabelText("Hide Dev Tooling"));
@@ -944,7 +947,8 @@ test("A hideable link section hides links, shows visibility controls and header 
     assert.ok(slot.getByLabelText("New sage"));
 
     // Open visibility popover from the header to see all sages and unhide Design.
-    fireEvent.click(slot.getByLabelText("Manage sages visibility"));
+    fireEvent.click(visibilityButton);
+    assert.doesNotMatch(visibilityButton.className, /\bmd:opacity-0\b/);
     const menu = slot.getByRole("menu", { name: "Sages visibility" });
     assert.ok(menu.textContent.includes("Dev Tooling"));
     assert.ok(menu.textContent.includes("Design"));

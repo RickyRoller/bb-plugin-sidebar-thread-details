@@ -591,11 +591,11 @@ export function PluginSection({
                   aria-expanded={visibilityOpen}
                   aria-haspopup="menu"
                   aria-label={visibilityLabel}
-                  className={
-                    visibilityOpen || hiddenCount > 0
-                      ? `${SECTION_HEADER_BUTTON_VISIBLE_CLASS} ${hiddenCount > 0 ? "gap-1 px-1.5" : ""}`
+                  className={`${
+                    visibilityOpen
+                      ? SECTION_HEADER_BUTTON_VISIBLE_CLASS
                       : SECTION_HEADER_BUTTON_CLASS
-                  }
+                  }${hiddenCount > 0 ? " gap-1 px-1.5" : ""}`}
                   onClick={() => setVisibilityOpen((open) => !open)}
                   title={
                     hiddenCount > 0
