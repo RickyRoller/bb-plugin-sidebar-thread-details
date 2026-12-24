@@ -213,6 +213,61 @@ export function CollapseAllIcon({ expand }: { expand: boolean }) {
   );
 }
 
+export function PlusIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5"
+      fill="none"
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M8 3.25v9.5M3.25 8h9.5" />
+    </svg>
+  );
+}
+
+export function EyeIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5"
+      fill="none"
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4-6.5-4-6.5-4Z" />
+      <circle cx="8" cy="8" r="1.75" />
+    </svg>
+  );
+}
+
+export function EyeOffIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5"
+      fill="none"
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 2l12 12" />
+      <path d="M6.6 6.7a1.75 1.75 0 0 0 2.7 2.2" />
+      <path d="M4.2 4.8C2.5 6 1.5 8 1.5 8s2.4 4 6.5 4c1.3 0 2.4-.4 3.4-1" />
+      <path d="M6.3 4.2A7 7 0 0 1 8 4c4.1 0 6.5 4 6.5 4a12 12 0 0 1-1.6 2" />
+    </svg>
+  );
+}
+
 const BADGE_TONES: Record<Badge["tone"], string> = {
   neutral: "border-border text-muted-foreground",
   info: "border-sky-500/40 text-sky-600 dark:text-sky-400",
@@ -275,13 +330,19 @@ const LINK_STATUS_COLORS = {
 } as const;
 
 /** A link's status: one small dot, its color saying which. */
-export function StatusDot({ status }: { status: SectionLink["status"] }) {
+export function StatusDot({
+  status,
+  className = "",
+}: {
+  status: SectionLink["status"];
+  className?: string;
+}) {
   if (!status) return null;
   return (
     <span
       aria-label={LINK_STATUS_LABELS[status]}
       title={LINK_STATUS_LABELS[status]}
-      className={`size-1.5 shrink-0 rounded-full ${LINK_STATUS_COLORS[status]}`}
+      className={`size-1.5 shrink-0 rounded-full ${LINK_STATUS_COLORS[status]} ${className}`.trim()}
       role="img"
     />
   );

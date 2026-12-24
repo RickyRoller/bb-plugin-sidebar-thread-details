@@ -10,6 +10,7 @@ import { z } from "zod";
 
 export const SECTION_METHOD = "sidebar-section.v1.get";
 export const SECTION_REORDER_METHOD = "sidebar-section.v1.reorder";
+export const SECTION_SET_HIDDEN_METHOD = "sidebar-section.v1.setHidden";
 
 export const badgeSchema = z.object({
   label: z.string().min(1).max(40),
@@ -41,9 +42,18 @@ const linkBase = {
 };
 const linkSchema = z.object({
   ...linkBase,
+  hidden: z.boolean().catch(false).default(false),
   children: z.array(z.object(linkBase)).max(200).default([]),
 });
 export type SectionLink = z.infer<typeof linkSchema>;
+
+const sectionActionSchema = z.object({
+  label: z.string().min(1).max(60),
+  /** An in-app path, such as /plugins/sages/sages. */
+  path: z.string().startsWith("/"),
+  icon: z.string().nullish(),
+});
+export type SectionAction = z.infer<typeof sectionActionSchema>;
 
 const detailLinkSchema = z.object({
   label: z.string().min(1).max(40),
@@ -105,6 +115,10 @@ export const sectionSchema = z.object({
   groups: z.array(groupSchema).max(200).default([]),
   /** Links can be dragged; the order goes to SECTION_REORDER_METHOD. */
   reorderable: z.boolean().default(false),
+  /** Links can be hidden from the list; hidden ids go to SECTION_SET_HIDDEN_METHOD. */
+  hideable: z.boolean().catch(false).default(false),
+  /** Icon links drawn on the right side of the section header (e.g. New sage). */
+  actions: z.array(sectionActionSchema).max(4).catch([]).default([]),
 });
 export const sectionsOutputSchema = z.object({
   sections: z.array(z.unknown()).max(20),

@@ -795,3 +795,116 @@ test("mergeSections keeps valid detail links, defaults them to [] and drops malf
   ]);
   assert.deepEqual(laneBad.detailLinks, []);
 });
+
+test("A hideable link section hides links, shows visibility controls and header actions, and stays visible when all links are hidden", async () => {
+  let hiddenIds = ["sage-2"];
+  const calls = [];
+  const slot = renderSlot(
+    app.threadLists[0],
+    { activeThreadId: null, onNavigate() {}, searchQuery: "" },
+    {
+      sidebarThreads: {
+        status: "ready",
+        threads: [],
+        projects: [],
+      },
+      rpc: { getAppearance: () => ({}), projectBranches: () => ({}) },
+      sdk: {
+        plugins: sectionProviders(
+          {
+            sages: ({ method, input }) => {
+              if (method === "sidebar-section.v1.setHidden") {
+                hiddenIds = input.hiddenIds;
+                return { hiddenIds };
+              }
+              return {
+                sections: [
+                  {
+                    id: "sages",
+                    title: "Sages",
+                    order: 0,
+                    reorderable: true,
+                    hideable: true,
+                    actions: [
+                      {
+                        label: "New sage",
+                        path: "/plugins/sages/sages",
+                        icon: "Plus",
+                      },
+                    ],
+                    links: [
+                      {
+                        id: "sage-1",
+                        label: "Dev Tooling",
+                        path: "/plugins/sages/sages/sage-1",
+                        hidden: hiddenIds.includes("sage-1"),
+                      },
+                      {
+                        id: "sage-2",
+                        label: "Design",
+                        path: "/plugins/sages/sages/sage-2",
+                        hidden: hiddenIds.includes("sage-2"),
+                      },
+                    ],
+                  },
+                ],
+              };
+            },
+          },
+          calls,
+        ),
+      },
+    },
+  );
+  try {
+    await waitFor(() => assert.ok(slot.queryByText("Dev Tooling")));
+    // Hidden sage is not in the list; New sage action link is in the header.
+    assert.equal(slot.queryByText("Design"), null);
+    const newSageLink = slot.getByLabelText("New sage");
+    assert.equal(
+      newSageLink.getAttribute("href"),
+      "http://localhost/plugins/sages/sages",
+    );
+
+    // Hide the remaining visible sage via its row button: section header stays visible.
+    fireEvent.click(slot.getByLabelText("Hide Dev Tooling"));
+    await waitFor(() => assert.equal(slot.queryByText("Dev Tooling"), null));
+    assert.ok(slot.getByRole("region", { name: "Sages" }));
+    assert.ok(slot.getByLabelText("New sage"));
+
+    // Open visibility popover from the header to see all sages and unhide Design.
+    fireEvent.click(slot.getByLabelText("Manage sages visibility"));
+    const menu = slot.getByRole("menu", { name: "Sages visibility" });
+    assert.ok(menu.textContent.includes("Dev Tooling"));
+    assert.ok(menu.textContent.includes("Design"));
+
+    fireEvent.click(slot.getByRole("menuitemcheckbox", { name: "Design" }));
+    await waitFor(() =>
+      assert.ok(
+        slot
+          .getByRole("region", { name: "Sages" })
+          .querySelector('a[href="http://localhost/plugins/sages/sages/sage-2"]'),
+      ),
+    );
+
+    // Show all restores Dev Tooling too.
+    fireEvent.click(slot.getByText("Show all"));
+    await waitFor(() =>
+      assert.ok(
+        slot
+          .getByRole("region", { name: "Sages" })
+          .querySelector('a[href="http://localhost/plugins/sages/sages/sage-1"]'),
+      ),
+    );
+    const visibilityCalls = calls.filter(
+      (call) => call.method === "sidebar-section.v1.setHidden",
+    );
+    assert.equal(visibilityCalls.length, 3);
+    assert.deepEqual(visibilityCalls.at(-1).input, {
+      sectionId: "sages",
+      hiddenIds: [],
+    });
+  } finally {
+    slot.lifecycle.unmount();
+  }
+});

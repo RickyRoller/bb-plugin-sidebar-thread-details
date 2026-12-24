@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import {
@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import {
   SECTION_REORDER_METHOD,
+  SECTION_SET_HIDDEN_METHOD,
   type Section,
   type SectionGroup,
   type SectionLink,
@@ -19,6 +20,9 @@ import {
   BadgeList,
   ChevronIcon,
   CollapseAllIcon,
+  EyeIcon,
+  EyeOffIcon,
+  PlusIcon,
   SortableList,
   SortableListItem,
   StatusDot,
@@ -35,11 +39,13 @@ import { ThreadBlock } from "./thread-rows";
 function SectionLinkRow({
   link,
   nested = false,
+  onHide,
   onNavigate,
   pathname,
 }: {
-  link: Omit<SectionLink, "children">;
+  link: Omit<SectionLink, "children" | "hidden">;
   nested?: boolean;
+  onHide?: () => void;
   onNavigate: () => void;
   pathname: string;
 }) {
@@ -49,6 +55,66 @@ function SectionLinkRow({
     : nested
       ? "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
       : "hover:bg-accent/60";
+
+  const content = (
+    <>
+      {link.icon ? (
+        <Icon
+          name={link.icon as never}
+          className={`size-3.5 shrink-0 ${nested ? "" : "text-muted-foreground"}`}
+        />
+      ) : null}
+      <span
+        className={`min-w-0 flex-1 truncate ${nested ? "" : "font-medium"}`}
+      >
+        {link.label}
+      </span>
+      <StatusDot
+        status={link.status}
+        className={
+          onHide
+            ? "transition-opacity group-hover/link:opacity-0 group-focus-within/link:opacity-0"
+            : undefined
+        }
+      />
+      {link.badges.length ? (
+        <BadgeList
+          badges={link.badges}
+          className="flex shrink-0 items-center gap-1"
+        />
+      ) : null}
+    </>
+  );
+
+  if (onHide) {
+    return (
+      <div
+        className={`group/link relative mx-2 flex min-w-0 items-center rounded-lg transition-colors ${rowTone}`}
+      >
+        <UrlLink
+          href={new URL(link.path, window.location.origin).href}
+          aria-current={active ? "page" : undefined}
+          onClick={onNavigate}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none transition-[padding] focus-visible:ring-2 focus-visible:ring-ring group-hover/link:pr-8 group-focus-within/link:pr-8"
+        >
+          {content}
+        </UrlLink>
+        <button
+          aria-label={`Hide ${link.label}`}
+          className="pointer-events-none absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/link:pointer-events-auto group-hover/link:opacity-100 group-focus-within/link:pointer-events-auto group-focus-within/link:opacity-100"
+          onClick={(event) => {
+            event.stopPropagation();
+            onHide();
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          title={`Hide ${link.label}`}
+          type="button"
+        >
+          <EyeOffIcon />
+        </button>
+      </div>
+    );
+  }
 
   const linkBaseClass =
     "mx-2 flex min-w-0 items-center gap-2 rounded-lg text-sm outline-none " +
@@ -62,24 +128,7 @@ function SectionLinkRow({
       onClick={onNavigate}
       className={`${linkBaseClass} ${linkPadding} ${rowTone}`}
     >
-      {link.icon ? (
-        <Icon
-          name={link.icon as never}
-          className={`size-3.5 shrink-0 ${nested ? "" : "text-muted-foreground"}`}
-        />
-      ) : null}
-      <span
-        className={`min-w-0 flex-1 truncate ${nested ? "" : "font-medium"}`}
-      >
-        {link.label}
-      </span>
-      <StatusDot status={link.status} />
-      {link.badges.length ? (
-        <BadgeList
-          badges={link.badges}
-          className="flex shrink-0 items-center gap-1"
-        />
-      ) : null}
+      {content}
     </UrlLink>
   );
 }
@@ -189,13 +238,16 @@ function GroupRow({
 }
 
 const SECTION_HEADER_CLASS =
-  "group/section-header mx-2 flex min-w-0 items-center rounded-md px-2.5 py-1 text-xs " +
+  "group/section-header mx-2 flex min-w-0 items-center gap-1 rounded-md px-2.5 py-1 text-xs " +
   "font-medium text-muted-foreground transition-colors hover:bg-accent/50 focus-within:bg-accent/50";
 const SECTION_HEADER_BUTTON_CLASS =
-  "grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 " +
+  "inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground " +
   "transition-opacity hover:bg-background hover:text-foreground focus:opacity-100 " +
-  "focus-visible:ring-2 focus-visible:ring-ring group-hover/section-header:opacity-100 " +
-  "group-focus-within/section-header:opacity-100";
+  "focus-visible:ring-2 focus-visible:ring-ring md:opacity-0 " +
+  "md:group-hover/section-header:opacity-100 md:group-focus-within/section-header:opacity-100";
+const SECTION_HEADER_BUTTON_VISIBLE_CLASS =
+  "inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground " +
+  "hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * One section another plugin offers: its links (draggable when the provider
@@ -233,7 +285,34 @@ export function PluginSection({
     () => new Set(),
   );
   const [order, setOrder] = useState<string[] | null>(null);
-  useEffect(() => setOrder(null), [section.links]);
+  const [hiddenOverride, setHiddenOverride] = useState<Set<string> | null>(
+    null,
+  );
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
+  const visibilityRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setOrder(null);
+    setHiddenOverride(null);
+  }, [section.links]);
+
+  useEffect(() => {
+    if (!visibilityOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!visibilityRef.current?.contains(event.target as Node)) {
+        setVisibilityOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setVisibilityOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [visibilityOpen]);
 
   // Grouped threads keep stable creation order so activity doesn't reshuffle
   // lanes and >1000-thread chunking stays deterministic.
@@ -291,15 +370,58 @@ export function PluginSection({
           return link === undefined ? [] : [link];
         });
 
-  if (!links.length && !roots.length && !groups.length) return null;
+  const hiddenIds = section.hideable
+    ? (hiddenOverride ??
+      new Set(links.filter((link) => link.hidden).map((link) => link.id)))
+    : new Set<string>();
+  const visibleLinks = section.hideable
+    ? links.filter((link) => !hiddenIds.has(link.id))
+    : links;
+  const hiddenCount = section.hideable ? links.length - visibleLinks.length : 0;
+
+  if (
+    !visibleLinks.length &&
+    !roots.length &&
+    !groups.length &&
+    !(section.hideable && links.length) &&
+    !section.actions.length
+  ) {
+    return null;
+  }
+
+  const updateHidden = async (next: Set<string>) => {
+    setHiddenOverride(next);
+    try {
+      await sdk.plugins.callRpc({
+        pluginId: section.pluginId,
+        method: SECTION_SET_HIDDEN_METHOD,
+        input: { sectionId: section.id, hiddenIds: [...next] },
+        outputSchema: z.object({ hiddenIds: z.array(z.string()) }),
+      });
+    } catch {
+      setHiddenOverride(null);
+      toast.error(
+        `Couldn’t update ${section.title.toLocaleLowerCase()} visibility`,
+      );
+    }
+  };
+
+  const toggleHidden = (id: string) =>
+    updateHidden(toggleSetItem(hiddenIds, id));
+
+  const showAllLinks = () => updateHidden(new Set());
 
   const reorderLinks = async ({ active, over }: DragEndEvent) => {
     if (over === null || active.id === over.id) return;
-    const ids = links.map((link) => link.id);
-    const next = arrayMove(
-      ids,
-      ids.indexOf(String(active.id)),
-      ids.indexOf(String(over.id)),
+    const visibleIds = visibleLinks.map((link) => link.id);
+    const nextVisible = arrayMove(
+      visibleIds,
+      visibleIds.indexOf(String(active.id)),
+      visibleIds.indexOf(String(over.id)),
+    );
+    let visibleIndex = 0;
+    const next = links.map((link) =>
+      hiddenIds.has(link.id) ? link.id : nextVisible[visibleIndex++]!,
     );
     setOrder(next);
     try {
@@ -334,12 +456,13 @@ export function PluginSection({
 
   const renderLinkItem = (link: SectionLink) => (
     <SortableListItem
-      disabled={!section.reorderable || links.length < 2}
+      disabled={!section.reorderable || visibleLinks.length < 2}
       id={link.id}
       key={link.id}
     >
       <SectionLinkRow
         link={link}
+        onHide={section.hideable ? () => void toggleHidden(link.id) : undefined}
         onNavigate={onNavigate}
         pathname={pathname}
       />
@@ -410,33 +533,132 @@ export function PluginSection({
       return next;
     });
   const toggleAllLabel = `${allCollapsed ? "Expand" : "Collapse"} all ${section.title}`;
+  const showVisibilityControl = section.hideable && links.length > 0;
+  const hasHeaderControls =
+    collapsibleGroupIds.length > 0 ||
+    showVisibilityControl ||
+    section.actions.length > 0;
+  const visibilityLabel = `Manage ${section.title.toLocaleLowerCase()} visibility`;
 
   return (
     <section aria-label={section.title}>
-      {collapsibleGroupIds.length ? (
-        <div className={SECTION_HEADER_CLASS}>
-          <span className="min-w-0 flex-1 truncate">{section.title}</span>
-          <button
-            aria-label={toggleAllLabel}
-            className={SECTION_HEADER_BUTTON_CLASS}
-            onClick={toggleAllGroups}
-            title={toggleAllLabel}
-            type="button"
-          >
-            <CollapseAllIcon expand={allCollapsed} />
-          </button>
+      {hasHeaderControls ? (
+        <div className="relative" ref={visibilityRef}>
+          <div className={SECTION_HEADER_CLASS}>
+            <span className="min-w-0 flex-1 truncate">{section.title}</span>
+            <div className="flex shrink-0 items-center gap-0.5">
+              {showVisibilityControl ? (
+                <button
+                  aria-expanded={visibilityOpen}
+                  aria-haspopup="menu"
+                  aria-label={visibilityLabel}
+                  className={
+                    visibilityOpen || hiddenCount > 0
+                      ? `${SECTION_HEADER_BUTTON_VISIBLE_CLASS} ${hiddenCount > 0 ? "gap-1 px-1.5" : ""}`
+                      : SECTION_HEADER_BUTTON_CLASS
+                  }
+                  onClick={() => setVisibilityOpen((open) => !open)}
+                  title={
+                    hiddenCount > 0
+                      ? `${hiddenCount} hidden — ${visibilityLabel.toLocaleLowerCase()}`
+                      : visibilityLabel
+                  }
+                  type="button"
+                >
+                  {hiddenCount > 0 ? <EyeOffIcon /> : <EyeIcon />}
+                  {hiddenCount > 0 ? (
+                    <span className="text-[10px] tabular-nums">
+                      {hiddenCount}
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
+              {section.actions.map((action) => (
+                <UrlLink
+                  key={`${action.path}:${action.label}`}
+                  aria-label={action.label}
+                  className={SECTION_HEADER_BUTTON_CLASS}
+                  href={new URL(action.path, window.location.origin).href}
+                  onClick={onNavigate}
+                  title={action.label}
+                >
+                  {!action.icon || action.icon === "Plus" ? (
+                    <PlusIcon />
+                  ) : (
+                    <Icon name={action.icon as never} className="size-3.5" />
+                  )}
+                </UrlLink>
+              ))}
+              {collapsibleGroupIds.length ? (
+                <button
+                  aria-label={toggleAllLabel}
+                  className={SECTION_HEADER_BUTTON_CLASS}
+                  onClick={toggleAllGroups}
+                  title={toggleAllLabel}
+                  type="button"
+                >
+                  <CollapseAllIcon expand={allCollapsed} />
+                </button>
+              ) : null}
+            </div>
+          </div>
+          {visibilityOpen && showVisibilityControl ? (
+            <div
+              aria-label={`${section.title} visibility`}
+              className="absolute right-2 top-full z-30 mt-1 w-56 rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-md"
+              role="menu"
+            >
+              <div className="flex items-center justify-between px-2 py-1 text-[11px] font-medium text-muted-foreground">
+                <span>Visible {section.title.toLocaleLowerCase()}</span>
+                {hiddenCount > 0 ? (
+                  <button
+                    className="rounded px-1 text-[11px] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => void showAllLinks()}
+                    type="button"
+                  >
+                    Show all
+                  </button>
+                ) : null}
+              </div>
+              <div className="max-h-64 space-y-0.5 overflow-y-auto">
+                {links.map((link) => {
+                  const hidden = hiddenIds.has(link.id);
+                  return (
+                    <button
+                      aria-checked={!hidden}
+                      className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent ${
+                        hidden ? "text-muted-foreground" : "text-foreground"
+                      }`}
+                      key={link.id}
+                      onClick={() => void toggleHidden(link.id)}
+                      role="menuitemcheckbox"
+                      type="button"
+                    >
+                      <span className="shrink-0 text-muted-foreground">
+                        {hidden ? <EyeOffIcon /> : <EyeIcon />}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {link.label}
+                      </span>
+                      <StatusDot status={link.status} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="mx-2 px-2.5 py-1 text-xs font-medium text-muted-foreground">
           {section.title}
         </div>
       )}
-      {links.length ? (
+      {visibleLinks.length ? (
         <SortableList
-          items={links.map((link) => link.id)}
+          items={visibleLinks.map((link) => link.id)}
           onDragEnd={(event) => void reorderLinks(event)}
         >
-          <div className="space-y-0.5">{links.map(renderLinkItem)}</div>
+          <div className="space-y-0.5">{visibleLinks.map(renderLinkItem)}</div>
         </SortableList>
       ) : null}
       {groups.length ? (
@@ -444,14 +666,16 @@ export function PluginSection({
           items={groups.map((group) => group.id)}
           onDragEnd={reorderGroups}
         >
-          <div className={`space-y-0.5 ${links.length ? "mt-0.5" : ""}`}>
+          <div
+            className={`space-y-0.5 ${visibleLinks.length ? "mt-0.5" : ""}`}
+          >
             {groups.map(renderGroupItem)}
           </div>
         </SortableList>
       ) : null}
       {roots.length ? (
         <div
-          className={`space-y-0.5 ${links.length || groups.length ? "mt-0.5" : ""}`}
+          className={`space-y-0.5 ${visibleLinks.length || groups.length ? "mt-0.5" : ""}`}
         >
           {roots.map(renderRoot)}
         </div>
