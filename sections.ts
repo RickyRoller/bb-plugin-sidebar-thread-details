@@ -47,13 +47,33 @@ const linkSchema = z.object({
 });
 export type SectionLink = z.infer<typeof linkSchema>;
 
-const sectionActionSchema = z.object({
+const actionBase = {
   label: z.string().min(1).max(60),
-  /** An in-app path, such as /plugins/sages/sages. */
-  path: z.string().startsWith("/"),
   icon: z.string().nullish(),
-});
+};
+const sectionActionSchema = z.union([
+  z.object({
+    ...actionBase,
+    /** An in-app path, such as /plugins/sages/sages. */
+    path: z.string().startsWith("/"),
+  }),
+  z.object({
+    ...actionBase,
+    /** A window CustomEvent, namespaced as "<plugin-id>:<action-name>". */
+    event: z.string().regex(/^[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*$/),
+  }),
+]);
 export type SectionAction = z.infer<typeof sectionActionSchema>;
+const sectionActionsSchema = z
+  .array(z.unknown())
+  .catch([])
+  .default([])
+  .transform((items) =>
+    items.flatMap((item) => {
+      const parsed = sectionActionSchema.safeParse(item);
+      return parsed.success ? [parsed.data] : [];
+    }),
+  );
 
 const detailLinkSchema = z.object({
   label: z.string().min(1).max(40),
@@ -117,8 +137,8 @@ export const sectionSchema = z.object({
   reorderable: z.boolean().default(false),
   /** Links can be hidden from the list; hidden ids go to SECTION_SET_HIDDEN_METHOD. */
   hideable: z.boolean().catch(false).default(false),
-  /** Icon links drawn on the right side of the section header (e.g. New sage). */
-  actions: z.array(sectionActionSchema).max(4).catch([]).default([]),
+  /** Icon buttons/links drawn on the right side of the section header (e.g. New sage, New Envoy). */
+  actions: sectionActionsSchema,
 });
 export const sectionsOutputSchema = z.object({
   sections: z.array(z.unknown()).max(20),
@@ -139,17 +159,25 @@ export function mergeSections(
     for (const raw of page.sections) {
       const parsed = sectionSchema.safeParse(raw);
       if (!parsed.success) continue;
+      const actions = parsed.data.actions
+        .filter(
+          (action) =>
+            !("event" in action) || action.event.startsWith(`${pluginId}:`),
+        )
+        .slice(0, 4);
       const current = byId.get(parsed.data.id);
-      if (!current) byId.set(parsed.data.id, { ...parsed.data, pluginId });
-      else {
-        current.threads.push(...parsed.data.threads);
-        // A later page adds its threads to groups already seen.
-        for (const group of parsed.data.groups) {
-          const seen = current.groups.find((each) => each.id === group.id);
-          if (seen) seen.threads.push(...group.threads);
-          else current.groups.push(group);
-        }
-        if (!current.links.length) current.links = parsed.data.links;
+      if (!current) {
+        byId.set(parsed.data.id, { ...parsed.data, pluginId, actions });
+        continue;
+      }
+      if (!current.links.length) current.links = parsed.data.links;
+      if (!current.actions.length) current.actions = actions;
+      current.threads.push(...parsed.data.threads);
+      // A later page adds its threads to groups already seen.
+      for (const group of parsed.data.groups) {
+        const seen = current.groups.find((each) => each.id === group.id);
+        if (seen) seen.threads.push(...group.threads);
+        else current.groups.push(group);
       }
     }
   return [...byId.values()];

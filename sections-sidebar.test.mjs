@@ -642,7 +642,12 @@ test("Grouped lanes keep creation order when later lanes have newer activity", a
   }
 });
 
-test("A grouped section header collapses or expands every group with lanes, and hides when nothing can fold", async () => {
+const headerRpc = {
+  getAppearance: () => ({}),
+  projectBranches: () => ({}),
+};
+
+test("Header actions stay beside the group toggle and remain available during search", async () => {
   const thread = (id, title) => ({
     id,
     title,
@@ -662,7 +667,9 @@ test("A grouped section header collapses or expands every group with lanes, and 
     createdAt: 1,
     updatedAt: 1,
     href: `/projects/project-1/threads/${id}`,
-    environment: { id: `env-${id}`, name: null, branchName: `bb/${id}`, isWorktree: true, path: `/w/${id}` },
+    environment: {
+      id: `env-${id}`, name: null, branchName: `bb/${id}`, isWorktree: true, path: `/w/${id}`,
+    },
   });
   const envoy = (id, label, laneIds) => ({
     id,
@@ -679,7 +686,7 @@ test("A grouped section header collapses or expands every group with lanes, and 
       threads: [thread("lane-a", "Alpha lane"), thread("lane-b", "Beta lane")],
       projects: [{ id: "project-1", name: "Web" }],
     },
-    rpc: { getAppearance: () => ({}), projectBranches: () => ({}) },
+    rpc: headerRpc,
     sdk: {
       plugins: sectionProviders({
         sages: () => ({
@@ -688,6 +695,7 @@ test("A grouped section header collapses or expands every group with lanes, and 
               id: "envoys",
               title: "Envoys",
               order: 10,
+              actions: [{ label: "Add group", event: "sages:add-group" }],
               groups: [
                 envoy("envoy-a", "Alpha envoy", ["lane-a"]),
                 envoy("envoy-b", "Beta envoy", ["lane-b"]),
@@ -724,11 +732,15 @@ test("A grouped section header collapses or expands every group with lanes, and 
     assert.equal(slot.queryByLabelText("Collapse all Sages"), null);
     assert.equal(slot.queryByLabelText("Expand all Sages"), null);
 
-    fireEvent.click(slot.getByLabelText("Collapse all Envoys"));
+    const collapse = slot.getByLabelText("Collapse all Envoys");
+    const add = slot.getByLabelText("Add group");
+    assert.equal(collapse.nextElementSibling, add);
+    fireEvent.click(collapse);
     assert.deepEqual(lanesShown(), [false, false]);
     assert.equal(slot.queryByLabelText("Collapse all Envoys"), null);
     const expand = slot.getByLabelText("Expand all Envoys");
     assert.equal(expand.title, "Expand all Envoys");
+    assert.equal(expand.nextElementSibling, add);
 
     fireEvent.click(expand);
     assert.deepEqual(lanesShown(), [true, true]);
@@ -746,11 +758,70 @@ test("A grouped section header collapses or expands every group with lanes, and 
       createElement(app.threadLists[0].component, { ...props, searchQuery: "lane" }),
     );
     await waitFor(() => assert.deepEqual(lanesShown(), [true, true]));
-    assert.equal(slot.queryByLabelText("Expand all Envoys"), null);
-    assert.equal(slot.queryByLabelText("Collapse all Envoys"), null);
+    assert.equal(slot.queryByLabelText(/^(Expand|Collapse) all Envoys$/), null);
+    assert.ok(slot.getByLabelText("Add group"));
   } finally {
     slot.lifecycle.unmount();
   }
+});
+
+test("An empty section offers its header action outside search and dispatches on window", async () => {
+  const { createElement } = await import("react");
+  const props = { activeThreadId: null, onNavigate() {}, searchQuery: "" };
+  const action = { label: "New list", event: "lists:new-list" };
+  const section = { id: "lists", title: "Lists", actions: [action] };
+  const slot = renderSlot(app.threadLists[0], props, {
+    sidebarThreads: { status: "ready", threads: [], projects: [] },
+    rpc: headerRpc,
+    sdk: { plugins: sectionProviders({ lists: () => ({ sections: [section] }) }) },
+    threadActions: () => [],
+  });
+  const events = [];
+  const record = (event) => events.push(event);
+  window.addEventListener(action.event, record);
+  try {
+    const button = await slot.findByLabelText(action.label);
+    assert.ok(slot.getByText(section.title));
+    fireEvent.click(button);
+    assert.equal(events.length, 1);
+    assert.ok(events[0] instanceof CustomEvent);
+
+    slot.lifecycle.rerender(
+      createElement(app.threadLists[0].component, { ...props, searchQuery: "missing" }),
+    );
+    await waitFor(() => assert.equal(slot.queryByLabelText(action.label), null));
+    assert.equal(slot.queryByText(section.title), null);
+  } finally {
+    window.removeEventListener(action.event, record);
+    slot.lifecycle.unmount();
+  }
+});
+
+test("mergeSections keeps the first page of valid provider actions, up to four", async () => {
+  const { mergeSections } = await import("./sections.ts");
+  const page = (actions) => ({ sections: [{ id: "lists", title: "Lists", actions }] });
+  const add = { label: "New list", event: "lists:new-list" };
+  const link = { label: "All lists", path: "/plugins/lists" };
+  const invalid = [
+    null,
+    { ...add, label: "" },
+    { ...add, event: "lists:bad:name" },
+    { ...add, event: "lists-extra:new-list" },
+    { label: "Bad path", path: "relative/path" },
+  ];
+  const [section] = mergeSections("lists", [
+    page(invalid),
+    page([...invalid, link, add]),
+    page([{ ...add, event: "lists:other" }]),
+  ]);
+  assert.deepEqual(section.actions, [link, add]);
+
+  const actions = Array.from({ length: 5 }, (_, index) => ({
+    label: `Action ${index}`,
+    event: `lists:action-${index}`,
+  }));
+  const [limited] = mergeSections("lists", [page(actions)]);
+  assert.deepEqual(limited.actions, actions.slice(0, 4));
 });
 
 test("mergeSections keeps valid detail links, defaults them to [] and drops malformed ones", async () => {

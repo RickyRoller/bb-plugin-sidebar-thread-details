@@ -249,6 +249,45 @@ const SECTION_HEADER_BUTTON_VISIBLE_CLASS =
   "inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground " +
   "hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
+function SectionActionControl({
+  action,
+  onNavigate,
+}: {
+  action: Section["actions"][number];
+  onNavigate: () => void;
+}) {
+  const icon =
+    !action.icon || action.icon === "Plus" ? (
+      <PlusIcon />
+    ) : (
+      <Icon name={action.icon as never} className="size-3.5" />
+    );
+  if ("event" in action) {
+    return (
+      <button
+        aria-label={action.label}
+        className={SECTION_HEADER_BUTTON_CLASS}
+        onClick={() => window.dispatchEvent(new CustomEvent(action.event))}
+        title={action.label}
+        type="button"
+      >
+        {icon}
+      </button>
+    );
+  }
+  return (
+    <UrlLink
+      aria-label={action.label}
+      className={SECTION_HEADER_BUTTON_CLASS}
+      href={new URL(action.path, window.location.origin).href}
+      onClick={onNavigate}
+      title={action.label}
+    >
+      {icon}
+    </UrlLink>
+  );
+}
+
 /**
  * One section another plugin offers: its links (draggable when the provider
  * accepts a new order), its groups (draggable into a saved order, with grouped
@@ -384,7 +423,7 @@ export function PluginSection({
     !roots.length &&
     !groups.length &&
     !(section.hideable && links.length) &&
-    !section.actions.length
+    !(!query && section.actions.length)
   ) {
     return null;
   }
@@ -573,22 +612,6 @@ export function PluginSection({
                   ) : null}
                 </button>
               ) : null}
-              {section.actions.map((action) => (
-                <UrlLink
-                  key={`${action.path}:${action.label}`}
-                  aria-label={action.label}
-                  className={SECTION_HEADER_BUTTON_CLASS}
-                  href={new URL(action.path, window.location.origin).href}
-                  onClick={onNavigate}
-                  title={action.label}
-                >
-                  {!action.icon || action.icon === "Plus" ? (
-                    <PlusIcon />
-                  ) : (
-                    <Icon name={action.icon as never} className="size-3.5" />
-                  )}
-                </UrlLink>
-              ))}
               {collapsibleGroupIds.length ? (
                 <button
                   aria-label={toggleAllLabel}
@@ -600,6 +623,13 @@ export function PluginSection({
                   <CollapseAllIcon expand={allCollapsed} />
                 </button>
               ) : null}
+              {section.actions.map((action, index) => (
+                <SectionActionControl
+                  key={`${"event" in action ? action.event : action.path}:${action.label}:${index}`}
+                  action={action}
+                  onNavigate={onNavigate}
+                />
+              ))}
             </div>
           </div>
           {visibilityOpen && showVisibilityControl ? (

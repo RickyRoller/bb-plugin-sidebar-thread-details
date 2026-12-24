@@ -29,6 +29,10 @@ named `sidebar-section.v1.get`; the sidebar finds every such plugin with
 { sections: {
   id: string; title: string;
   order?: number;          // lower first, then by plugin id
+  // Up to four header actions: in-app links (`path`) or window CustomEvents
+  // (`event`, namespaced as "<plugin-id>:<action-name>").
+  actions?: ({ label: string; icon?: string | null; path: string }
+    | { label: string; icon?: string | null; event: string })[];
   links?: { id; label; path; icon?; badges?; children?: { id; label; path; icon?; badges? }[] }[];
   threads?: { threadId: string; badges?: Badge[]; activityAt?: number }[];
   // A row heading the threads it claims, such as an Envoy over its lanes
@@ -39,6 +43,7 @@ named `sidebar-section.v1.get`; the sidebar finds every such plugin with
                         // plain links beside the lane's project ("#123")
                         detailLinks?: { label (≤ 40); href: https URL; title? }[] }[] }[];
   reorderable?: boolean;   // links can be dragged
+  hideable?: boolean;      // links can be hidden via sidebar-section.v1.setHidden
 }[] }
 // Badge: { label (≤ 40); tone?: neutral|info|success|warning|danger;
 //          placement?: "title" | "meta"; href?: https URL; title?: tooltip }
