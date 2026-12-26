@@ -983,3 +983,87 @@ test("A hideable link section hides links, shows visibility controls and header 
     slot.lifecycle.unmount();
   }
 });
+
+test("Dragging a sortable section link prevents the post-drop click from triggering a full page reload", async () => {
+  let navigations = 0;
+  const slot = renderSlot(
+    app.threadLists[0],
+    {
+      activeThreadId: null,
+      onNavigate() {
+        navigations += 1;
+      },
+      searchQuery: "",
+    },
+    {
+      sidebarThreads: {
+        status: "ready",
+        threads: [],
+        projects: [],
+      },
+      rpc: { getAppearance: () => ({}), projectBranches: () => ({}) },
+      sdk: {
+        plugins: sectionProviders({
+          sages: () => ({
+            sections: [
+              {
+                id: "sages",
+                title: "Sages",
+                order: 0,
+                reorderable: true,
+                hideable: true,
+                links: [
+                  {
+                    id: "sage-1",
+                    label: "Dev Tooling",
+                    path: "/plugins/sages/sages/sage-1",
+                  },
+                  {
+                    id: "sage-2",
+                    label: "Design",
+                    path: "/plugins/sages/sages/sage-2",
+                  },
+                ],
+              },
+            ],
+          }),
+        }),
+      },
+    },
+  );
+  try {
+    await waitFor(() => assert.ok(slot.queryByText("Dev Tooling")));
+    const link = slot.getByText("Dev Tooling").closest("a");
+    assert.ok(link);
+    assert.equal(link.getAttribute("draggable"), "false");
+
+    // Drag past MouseSensor's 4px activation distance, then release and fire
+    // the synthetic post-mouseup click that browsers dispatch on the <a>.
+    fireEvent.mouseDown(link, { button: 0, clientX: 20, clientY: 20 });
+    fireEvent.mouseMove(document, { clientX: 20, clientY: 60 });
+    fireEvent.mouseUp(document, { clientX: 20, clientY: 60 });
+
+    const postDropClick = new window.MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    });
+    const notCanceled = link.dispatchEvent(postDropClick);
+    assert.equal(notCanceled, false);
+    assert.equal(postDropClick.defaultPrevented, true);
+    assert.equal(navigations, 0);
+
+    // Wait for @dnd-kit's 50ms post-drag document click guard to clear, then
+    // verify a normal click still navigates as expected.
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    const normalClick = new window.MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    });
+    link.dispatchEvent(normalClick);
+    assert.equal(navigations, 1);
+  } finally {
+    slot.lifecycle.unmount();
+  }
+});

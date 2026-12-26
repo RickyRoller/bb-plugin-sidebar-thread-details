@@ -94,6 +94,7 @@ function SectionLinkRow({
         <UrlLink
           href={new URL(link.path, window.location.origin).href}
           aria-current={active ? "page" : undefined}
+          draggable={false}
           onClick={onNavigate}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none transition-[padding] focus-visible:ring-2 focus-visible:ring-ring group-hover/link:pr-8 group-focus-within/link:pr-8"
         >
@@ -125,6 +126,7 @@ function SectionLinkRow({
     <UrlLink
       href={new URL(link.path, window.location.origin).href}
       aria-current={active ? "page" : undefined}
+      draggable={false}
       onClick={onNavigate}
       className={`${linkBaseClass} ${linkPadding} ${rowTone}`}
     >
@@ -183,6 +185,7 @@ function GroupRow({
       <UrlLink
         href={new URL(group.path, window.location.origin).href}
         aria-current={active ? "page" : undefined}
+        draggable={false}
         onClick={onNavigate}
         className={linkClass}
       >

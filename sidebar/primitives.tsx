@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   DndContext,
   MouseSensor,
@@ -33,10 +33,66 @@ export function SortableList({
     }),
   );
 
+  // @dnd-kit's pointer/mouse sensors suppress post-drag clicks via a capture
+  // listener on `document` that calls `stopPropagation()` without
+  // `preventDefault()`. When the dragged item contains an `<a href>`, blocking
+  // propagation stops React's RouteAnchor handler from calling `preventDefault()`,
+  // so the browser executes the native link navigation and reloads the whole app.
+  // Intercept the post-drag click on `window` in the capture phase first and
+  // call both `preventDefault()` and `stopPropagation()`.
+  const dragClickGuard = useRef<{
+    finish: () => void;
+    cleanup: () => void;
+  } | null>(null);
+
+  useEffect(() => () => dragClickGuard.current?.cleanup(), []);
+
+  const handleDragStart = () => {
+    dragClickGuard.current?.cleanup();
+    let ended = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const cleanup = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      window.removeEventListener("click", suppressClick, { capture: true });
+      if (dragClickGuard.current?.cleanup === cleanup) {
+        dragClickGuard.current = null;
+      }
+    };
+    const suppressClick = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (ended) cleanup();
+    };
+    window.addEventListener("click", suppressClick, { capture: true });
+    dragClickGuard.current = {
+      finish: () => {
+        ended = true;
+        if (timer === null) {
+          timer = setTimeout(cleanup, 50);
+        }
+      },
+      cleanup,
+    };
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    dragClickGuard.current?.finish();
+    onDragEnd(event);
+  };
+
+  const handleDragCancel = () => {
+    dragClickGuard.current?.finish();
+  };
+
   return (
     <DndContext
       collisionDetection={closestCenter}
-      onDragEnd={onDragEnd}
+      onDragCancel={handleDragCancel}
+      onDragEnd={handleDragEnd}
+      onDragStart={handleDragStart}
       sensors={sensors}
     >
       <SortableContext items={items} strategy={verticalListSortingStrategy}>
