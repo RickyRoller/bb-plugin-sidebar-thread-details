@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import type { rpcContract } from "../server";
-import { appearanceSchema, type Appearance } from "../appearance";
+import {
+  PALETTE_PRESETS,
+  appearanceSchema,
+  matchingPaletteId,
+  type Appearance,
+} from "../appearance";
 import { Button } from "../components/ui/button";
 import { BranchIcon, ChevronIcon } from "./primitives";
 import { useAppearance } from "./state";
@@ -24,10 +29,17 @@ export function AppearanceSettings() {
   const rpc = useRpc<typeof rpcContract>();
   const appearance = useAppearance();
   const [draft, setDraft] = useState<Appearance>(appearance);
+  const [showCustom, setShowCustom] = useState(
+    () => matchingPaletteId(appearance) === "custom",
+  );
   const [saving, setSaving] = useState(false);
   const parsed = appearanceSchema.safeParse(draft);
+  const activePalette = showCustom ? "custom" : matchingPaletteId(draft);
 
-  useEffect(() => setDraft(appearance), [appearance]);
+  useEffect(() => {
+    setDraft(appearance);
+    setShowCustom(matchingPaletteId(appearance) === "custom");
+  }, [appearance]);
 
   const save = async () => {
     if (!parsed.success || saving) return;
@@ -67,51 +79,133 @@ export function AppearanceSettings() {
         void save();
       }}
     >
-      <div className="space-y-3">
-        {COLOR_FIELDS.map(({ key, label }) => {
-          const valid = /^$|^#[0-9a-fA-F]{6}$/.test(draft[key]);
-          return (
-            <label
-              className="grid gap-2 sm:grid-cols-[1fr_auto_8rem] sm:items-center"
-              key={key}
-            >
-              <span className="text-sm font-medium text-foreground">
-                {label}
-              </span>
-              <input
-                aria-label={`${label} color picker`}
-                className="h-8 w-10 cursor-pointer rounded border border-input bg-transparent p-1"
-                key={valid && draft[key] ? "color" : "theme"}
-                onChange={(event) =>
+      <div className="space-y-2.5">
+        <div>
+          <p className="text-sm font-medium text-foreground">Color palette</p>
+          <p className="text-xs text-muted-foreground">
+            Pick a curated palette matching Sages, or choose Custom to tune
+            individual label colors.
+          </p>
+        </div>
+        <div
+          role="radiogroup"
+          aria-label="Color palette"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+        >
+          {PALETTE_PRESETS.map((preset) => {
+            const selected = activePalette === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => {
+                  setShowCustom(false);
                   setDraft((current) => ({
                     ...current,
-                    [key]: event.target.value,
-                  }))
-                }
-                type="color"
-                value={valid && draft[key] ? draft[key] : undefined}
-              />
-              <input
-                aria-invalid={!valid}
-                className={
-                  "h-8 rounded-md border border-input bg-background px-2 font-mono text-xs " +
-                  "text-foreground outline-none focus:border-ring aria-[invalid=true]:border-destructive"
-                }
-                maxLength={7}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    [key]: event.target.value,
-                  }))
-                }
-                placeholder="Use theme"
-                spellCheck={false}
-                value={draft[key]}
-              />
-            </label>
-          );
-        })}
+                    projectColor: preset.projectColor,
+                    branchColor: preset.branchColor,
+                    threadColor: "",
+                    childThreadColor: "",
+                  }));
+                }}
+                className={`flex flex-col items-start gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                  selected
+                    ? "border-foreground/50 bg-accent/60"
+                    : "border-border hover:border-foreground/30 hover:bg-accent/30"
+                }`}
+              >
+                <span className="text-xs font-medium text-foreground">
+                  {preset.label}
+                </span>
+                <span className="flex items-center gap-1" aria-hidden="true">
+                  {preset.swatches.map((hex, index) => (
+                    <span
+                      key={index}
+                      className="size-2.5 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={activePalette === "custom"}
+            onClick={() => setShowCustom(true)}
+            className={`flex flex-col items-start gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+              activePalette === "custom"
+                ? "border-foreground/50 bg-accent/60"
+                : "border-border hover:border-foreground/30 hover:bg-accent/30"
+            }`}
+          >
+            <span className="text-xs font-medium text-foreground">Custom</span>
+            <span className="flex items-center gap-1" aria-hidden="true">
+              {[
+                draft.projectColor || "#349383",
+                draft.branchColor || "#7783df",
+              ].map((hex, index) => (
+                <span
+                  key={index}
+                  className="size-2.5 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+                  style={{ backgroundColor: hex }}
+                />
+              ))}
+            </span>
+          </button>
+        </div>
       </div>
+
+      {activePalette === "custom" ? (
+        <div className="space-y-3 rounded-lg border border-border/80 p-3">
+          {COLOR_FIELDS.map(({ key, label }) => {
+            const valid = /^$|^#[0-9a-fA-F]{6}$/.test(draft[key]);
+            return (
+              <label
+                className="grid gap-2 sm:grid-cols-[1fr_auto_8rem] sm:items-center"
+                key={key}
+              >
+                <span className="text-sm font-medium text-foreground">
+                  {label}
+                </span>
+                <input
+                  aria-label={`${label} color picker`}
+                  className="h-8 w-10 cursor-pointer rounded border border-input bg-transparent p-1"
+                  key={valid && draft[key] ? "color" : "theme"}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
+                  }
+                  type="color"
+                  value={valid && draft[key] ? draft[key] : undefined}
+                />
+                <input
+                  aria-invalid={!valid}
+                  className={
+                    "h-8 rounded-md border border-input bg-background px-2 font-mono text-xs " +
+                    "text-foreground outline-none focus:border-ring aria-[invalid=true]:border-destructive"
+                  }
+                  maxLength={7}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
+                  }
+                  placeholder="Use theme"
+                  spellCheck={false}
+                  value={draft[key]}
+                />
+              </label>
+            );
+          })}
+        </div>
+      ) : null}
 
       <label className="grid gap-2 sm:grid-cols-[1fr_12rem] sm:items-center">
         <span>
